@@ -48,7 +48,7 @@ const DAYS=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturda
 const app=document.getElementById("app"), $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const today=()=>new Date().toLocaleDateString("sv-SE");
-let A,F,U,fs,auth,coach=false,ready=false;
+let A,F,U,fs,auth,coach=false,ready=false,unlocked=false;
 
 async function connect(){
   if(!FIREBASE)return;
@@ -109,9 +109,16 @@ function login(signup=false){
         const {user}=await U.signInWithEmailAndPassword(auth,em,pw);
         if(!await get("coaches",user.uid)){await U.signOut(auth);throw Error()}
       }
-      coach=true;route();
+      coach=true;unlocked=location.hash==="#coach";route();
     }catch{alert(signup?"Account not created. Check the invite code, or log in if you already have an account.":"Wrong email or password, or this is not a coach account.")}
   };
+}
+
+function lock(){
+  app.innerHTML=`<form class="card" id="lk"><h2>🔒 Coach area locked</h2><p>Enter the coach password to continue.</p><div class="row"><input id="lp" type="password" required autocomplete="new-password" placeholder="Coach password"><button>Unlock</button></div><a class="btn" href="#entry">Back to entry desk</a></form>`;
+  $("lk").onsubmit=async e=>{e.preventDefault();
+    try{const u=auth.currentUser;await U.reauthenticateWithCredential(u,U.EmailAuthProvider.credential(u.email,$("lp").value));unlocked=true;route()}
+    catch{alert("Wrong password.")}};
 }
 
 function entry(){
@@ -159,10 +166,11 @@ async function panel(){
 
 function route(){
   const h=location.hash;
+  if(h!=="#coach")unlocked=false;
   if(h!=="#coach"&&h!=="#entry")return home();
   if(!ready)return app.textContent="Database not connected. Add your Firebase config in index.html.";
   if(!coach)return login();
-  h==="#coach"?panel():entry();
+  h!=="#coach"?entry():unlocked?panel():lock();
 }
 addEventListener("unhandledrejection",()=>alert("Something went wrong. Check your internet and try again."));
 addEventListener("hashchange",route);
